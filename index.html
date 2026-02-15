@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GoodDollar Batch Claim Tool</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Ethers JS Library (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+    <!-- CSS Styles -->
+    <style>
+        /* Reset & Base */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary-purple: #6366f1; --primary-purple-dark: #4f46e5;
+            --primary-blue: #3b82f6; --primary-orange: #f59e0b;
+            --primary-orange-dark: #d97706; --success-green: #10b981;
+            --warning-yellow: #fbbf24; --error-red: #ef4444;
+            --bg-gray: #f3f4f6; --text-dark: #1f2937;
+            --text-medium: #4b5563; --text-light: #9ca3af;
+            --border-color: #e5e7eb; --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg-gray); color: var(--text-dark); line-height: 1.6; min-height: 100vh; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; background: white; border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden; }
+
+        /* Header */
+        .header { padding: 32px 24px 24px; text-align: center; }
+        .title { font-size: 28px; font-weight: 700; background: linear-gradient(135deg, var(--primary-purple) 0%, var(--primary-blue) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 8px; }
+        .subtitle { color: var(--text-medium); font-size: 14px; }
+
+        /* Security Notice */
+        .security-notice { display: flex; gap: 12px; background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid var(--warning-yellow); border-radius: 8px; padding: 16px; margin: 0 24px 24px; }
+        .notice-icon { font-size: 20px; flex-shrink: 0; }
+        .notice-content strong { color: #92400e; display: block; margin-bottom: 4px; }
+        .notice-content p { color: #a16207; font-size: 13px; }
+
+        /* Form Section */
+        .form-section { padding: 0 24px 24px; }
+        .form-group { margin-bottom: 20px; }
+        .form-label { display: block; font-size: 14px; font-weight: 600; color: var(--text-dark); margin-bottom: 8px; }
+        .form-input, .form-select, .form-textarea { width: 100%; padding: 12px 16px; border: 2px solid var(--border-color); border-radius: 10px; font-size: 14px; transition: all 0.2s; background: white; }
+        .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--primary-purple); }
+        .form-textarea { min-height: 120px; resize: vertical; font-family: 'Courier New', monospace; font-size: 13px; }
+        .form-hint { font-size: 12px; color: var(--text-light); margin-top: 6px; }
+
+        /* Select Wrapper */
+        .select-wrapper { position: relative; }
+        .form-select { appearance: none; cursor: pointer; }
+        .select-arrow { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--text-medium); font-size: 12px; pointer-events: none; }
+
+        /* Buttons */
+        .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+        .btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 20px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-orange { background: var(--primary-orange); color: white; }
+        .btn-orange:hover { background: var(--primary-orange-dark); transform: translateY(-1px); }
+        .btn-blue { background: var(--primary-blue); color: white; }
+        .btn-blue:hover { background: #2563eb; transform: translateY(-1px); }
+        .btn-purple { background: linear-gradient(135deg, var(--primary-purple) 0%, var(--primary-purple-dark) 100%); color: white; }
+        .btn-purple:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -4px rgba(99, 102, 241, 0.4); }
+        .btn-full { width: 100%; font-size: 16px; padding: 16px; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
+        .btn-icon { font-size: 16px; }
+
+        /* Whitelist Button Specific */
+        .btn-whitelist-warning {
+            background: #fca311;
+            color: white;
+            width: 100%;
+            margin-bottom: 12px;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(252, 163, 17, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(252, 163, 17, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(252, 163, 17, 0); }
+        }
+        .btn-whitelist-warning:hover:not(:disabled) {
+            background: #e0910b;
+        }
+
+        /* Live Logs Section - FIXED TO MATCH SCREENSHOT */
+        .live-logs-section {
+            margin: 24px;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            text-align: center;
+        }
+        .live-logs-section h3 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-dark);
+        }
+        /* FIXED: Single column layout to match screenshot */
+        .live-log-grid {
+            display: grid;
+            grid-template-columns: 1fr; /* Single column - stacked vertically */
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .log-card {
+            background: white;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            padding: 20px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 90px;
+        }
+
+        .log-count {
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+        .log-count.total { color: #3b82f6; } /* Blue for TOTAL */
+        .log-count.success { color: #10b981; } /* Green for SUCCESS */
+        .log-count.failed { color: #ef4444; } /* Red for FAILED */
+
+        .log-label {
+            font-size: 14px;
+            color: var(--text-medium);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .processing-status {
+            font-size: 14px;
+            color: #6366f1;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        
+        /* Modal */
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+        .modal-content { background: white; border-radius: 16px; width: 100%; max-width: 550px; max-height: 80vh; overflow: hidden; display: flex; flex-direction: column; }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px; border-bottom: 1px solid var(--border-color); }
+        .modal-header h3 { font-size: 16px; font-weight: 600; }
+        .modal-close { background: none; border: none; font-size: 24px; color: var(--text-light); cursor: pointer; padding: 4px; }
+        .modal-close:hover { color: var(--text-dark); }
+        .modal-body { padding: 16px; overflow-y: auto; flex-grow: 1; }
+        .modal-body p { font-size: 13px; color: var(--text-medium); margin-bottom: 10px; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 16px; border-top: 1px solid var(--border-color); }
+
+        .modal-key-toggle {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .modal-key-toggle .btn {
+            flex-grow: 1;
+            padding: 10px 15px;
+            font-size: 13px;
+            background: #e0e0e0;
+            color: #555;
+        }
+        .modal-key-toggle .btn.active {
+            background: var(--primary-purple);
+            color: white;
+        }
+        .modal-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            background: #fff;
+            position: relative;
+        }
+        .modal-item-index {
+            width: 25px;
+            height: 25px;
+            background: var(--primary-purple);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .modal-item-content {
+            flex-grow: 1;
+        }
+        .modal-item-key, .modal-item-address {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            word-break: break-all;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+        }
+        .modal-item-reason {
+            font-size: 12px;
+            color: var(--error-red);
+        }
+        .modal-item-copy {
+            background: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+        .modal-item-copy:hover {
+            background: #2563eb;
+        }
+        .modal-copy-all {
+            background: var(--success-green);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 15px;
+        }
+        .modal-copy-all:hover {
+            background: #059265;
+        }
+
+        /* Contact Section */
+        .contact-section {
+            background: linear-gradient(135deg, var(--primary-purple) 0%, var(--primary-purple-dark) 100%);
+            color: white;
+            padding: 24px;
+            margin: 24px;
+            border-radius: 12px;
+        }
+        .contact-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        .contact-grid {
+            display: grid;
+            gap: 12px;
+        }
+        .contact-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .contact-label {
+            font-weight: 500;
+            min-width: 80px;
+            font-size: 14px;
+        }
+        .contact-value, .contact-link {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        .contact-link { text-decoration: none; }
+        .contact-link:hover { color: white; text-decoration: underline; }
+
+        /* Loading Overlay */
+        .loading-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 200; }
+        .spinner { width: 48px; height: 48px; border: 4px solid rgba(255, 255, 255, 0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { color: white; margin-top: 16px; font-size: 14px; }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 14px 24px; border-radius: 10px; color: white; font-size: 14px; font-weight: 500; z-index: 300; animation: slideUp 0.3s ease; }
+        .toast.success { background: var(--success-green); }
+        .toast.error { background: var(--error-red); }
+        .toast.warning { background: var(--warning-yellow); color: var(--text-dark); }
+        @keyframes slideUp { from { opacity: 0; transform: translateX(-50%) translateY(20px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+
+        /* Utilities */
+        .hidden { display: none !important; }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            body { padding: 12px; }
+            .header { padding: 24px 16px 16px; }
+            .title { font-size: 24px; }
+            .security-notice, .form-section, .live-logs-section, .contact-section { margin-left: 16px; margin-right: 16px; }
+            .button-row { grid-template-columns: 1fr; }
+            .contact-item { flex-direction: column; align-items: flex-start; gap: 4px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1 class="title">GoodDollar Batch Claim Tool</h1>
+            <p class="subtitle">Process multiple wallet claims on Celo & XDC networks</p>
+        </header>
+
+        <!-- Security Notice -->
+        <div class="security-notice">
+            <div class="notice-icon">⚠️</div>
+            <div class="notice-content">
+                <strong>Security Notice</strong>
+                <p>All operations are performed client-side in your browser. Private keys never leave your device.</p>
+            </div>
+        </div>
+
+        <!-- Main Form -->
+        <div class="form-section">
+            <!-- Network Selection -->
+            <div class="form-group">
+                <label class="form-label">Select Network:</label>
+                <div class="select-wrapper">
+                    <select id="networkSelect" class="form-select">
+                        <option value="celo" selected>✅ Celo Mainnet (Recommended)</option>
+                        <option value="xdc">✅ XDC (XinFin) Network</option>
+                    </select>
+                    <span class="select-arrow">▼</span>
+                </div>
+            </div>
+
+            <!-- RPC URL -->
+            <div class="form-group">
+                <label class="form-label">RPC URL:</label>
+                <input type="text" id="rpcUrl" class="form-input" value="https://forno.celo.org">
+            </div>
+
+            <!-- Contract Address -->
+            <div class="form-group">
+                <label class="form-label">UBIScheme Contract Address:</label>
+                <input type="text" id="contractAddress" class="form-input" value="0x43d72Ff17701B2DA814620735C39C620Ce0ea4A1">
+            </div>
+
+            <!-- Batch Size -->
+            <div class="form-group">
+                <label class="form-label">Batch Size (concurrent wallets, 1-100):</label>
+                <input type="number" id="batchSize" class="form-input" value="100" min="1" max="100">
+                <p class="form-hint">Default: 100 (fastest speed, process all at once)</p>
+            </div>
+
+            <!-- Private Keys -->
+            <div class="form-group">
+                <label class="form-label">Private Keys (one per line):</label>
+                <textarea id="privateKeys" class="form-textarea" placeholder="0xYourPrivateKey1&#10;0xYourPrivateKey2&#10;0xYourPrivateKey3&#10;..."></textarea>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="button-row">
+                <button id="validateBtn" class="btn btn-orange">
+                    <span class="btn-icon">🔍</span>
+                    <span>Validate & Clean</span>
+                </button>
+                <button id="showAddressesBtn" class="btn btn-blue">
+                    <span class="btn-icon">📍</span>
+                    <span>Show Addresses</span>
+                </button>
+            </div>
+
+            <!-- Whitelist Button -->
+            <button id="notWhitelistedBtn" class="btn btn-whitelist-warning btn-full hidden">
+                🚫 Whitelist নয় (<span id="notWhitelistedCount">0</span>)
+            </button>
+
+            <button id="runClaimBtn" class="btn btn-purple btn-full">
+                Run Batch Claim
+            </button>
+        </div>
+
+        <!-- Live Logs Section -->
+        <div id="liveLogsSection" class="live-logs-section hidden">
+            <h3>Live Logs</h3>
+            <div class="live-log-grid">
+                <div class="log-card">
+                    <div id="logTotal" class="log-count total">0</div>
+                    <div class="log-label">TOTAL</div>
+                </div>
+                <div class="log-card">
+                    <div id="logSuccess" class="log-count success">0</div>
+                    <div class="log-label">SUCCESS</div>
+                </div>
+                <div class="log-card">
+                    <div id="logFailed" class="log-count failed">0</div>
+                    <div class="log-label">FAILED</div>
+                </div>
+            </div>
+            <p id="processingStatus" class="processing-status"></p>
+        </div>
+
+        <!-- Problematic Keys Modal -->
+        <div id="problematicKeysModal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>🚫 Whitelist নয় (<span id="modalNotWhitelistedCount">0</span>)</h3>
+                    <button class="modal-close">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <button id="copyAllProblematicBtn" class="modal-copy-all btn-full">সব কপি করুন</button>
+                    <div class="modal-key-toggle">
+                        <button id="showPrivateKeyToggleBtn" class="btn active">🔑 Private Key দেখুন</button>
+                        <button id="showAddressToggleBtn" class="btn">📍 Address দেখুন</button>
+                    </div>
+                    <p>নিচে প্রতিটি ব্যর্থ কী স্বাভাবিক Private Key ফরম্যাটে দেখাবে। প্রতিটি লাইনের ডান পাশে একটি "Copy" বাটন দেখাবে। এটিতে ক্লিক করলে ওই নির্দিষ্ট কী কপি হয়ে যাবে।</p>
+                    <div id="problematicKeysList" class="addresses-list"></div>
+                </div>
+                <div class="modal-actions">
+                    <button id="closeProblematicModalBtn" class="btn btn-orange">বন্ধ করুন</button>
+                    <button id="retryProblematicBtn" class="btn btn-purple">পুনরায় চেষ্টা করুন</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Addresses Modal (Reused) -->
+        <div id="addressesModal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Derived Addresses</h3>
+                    <button class="modal-close">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div id="addressesList" class="addresses-list"></div>
+                </div>
+                <div class="modal-actions">
+                    <button id="closeAddressesModalBtn" class="btn btn-orange">বন্ধ করুন</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Information -->
+        <div class="contact-section">
+            <h2 class="contact-title">📞 Contact Information</h2>
+            <div class="contact-grid">
+                <div class="contact-item">
+                    <span class="contact-label">Phone:</span>
+                    <span class="contact-value">01318452724</span>
+                </div>
+                <div class="contact-item">
+                    <span class="contact-label">Facebook:</span>hakim9050" target="_blank" class="contact-link">facebook.com/hakim9050</a>
+                </div>
+                <div class="contact-item">
+                    <span class="contact-label">Telegram:</span>
+                    <a href="https://t.me/hakim9050" target="_blank" class="contact-link">@hakim9050</a>
+                </div>
+                <div class="contact-item">
+                    <span class="contact-label">X (Twitter):</span>
+                    <a href="https://twitter.com/hakim9050" target="_blank" class="contact-link">@hakim9050</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <p class="loading-text">Processing...</p>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- App Logic -->
+    <script>
+        // Network Configurations
+        const NETWORKS = {
+            celo: {
+                name: 'Celo Mainnet',
+                rpcUrl: 'https://forno.celo.org',
+                chainId: 42220,
+                symbol: 'CELO',
+                explorer: 'https://celoscan.io/tx/',
+                contractAddress: '0x43d72Ff17701B2DA814620735C39C620Ce0ea4A1'
+            },
+            xdc: {
+                name: 'XDC Network',
+                rpcUrl: 'https://rpc.xinfin.network',
+                chainId: 50,
+                symbol: 'XDC',
+                explorer: 'https://explorer.xinfin.network/tx/',
+                contractAddress: '0x43d72Ff17701B2DA814620735C39C620Ce0ea4A1'
+            }
+        };
+
+        // UBIScheme Contract ABI
+        const UBI_ABI = [
+            { "inputs": [], "name": "claim", "outputs": [{"internalType": "bool", "name": "", "type": "bool"}], "stateMutability": "nonpayable", "type": "function" },
+            { "inputs": [{"internalType": "address", "name": "_address", "type": "address"}], "name": "checkEntitlement", "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}], "stateMutability": "view", "type": "function" },
+            { "inputs": [], "name": "isActive", "outputs": [{"internalType": "bool", "name": "", "type": "bool"}], "stateMutability": "view", "type": "function" }
+        ];
+
+        // DOM Elements
+        const elements = {
+            networkSelect: document.getElementById('networkSelect'),
+            rpcUrl: document.getElementById('rpcUrl'),
+            contractAddress: document.getElementById('contractAddress'),
+            batchSize: document.getElementById('batchSize'),
+            privateKeys: document.getElementById('privateKeys'),
+            validateBtn: document.getElementById('validateBtn'),
+            showAddressesBtn: document.getElementById('showAddressesBtn'),
+            runClaimBtn: document.getElementById('runClaimBtn'),
+            
+            notWhitelistedBtn: document.getElementById('notWhitelistedBtn'),
+            notWhitelistedCount: document.getElementById('notWhitelistedCount'),
+
+            liveLogsSection: document.getElementById('liveLogsSection'),
+            logTotal: document.getElementById('logTotal'),
+            logSuccess: document.getElementById('logSuccess'),
+            logFailed: document.getElementById('logFailed'),
+            processingStatus: document.getElementById('processingStatus'),
+
+            addressesModal: document.getElementById('addressesModal'),
+            addressesList: document.getElementById('addressesList'),
+            closeAddressesModalBtn: document.getElementById('closeAddressesModalBtn'),
+
+            problematicKeysModal: document.getElementById('problematicKeysModal'),
+            modalNotWhitelistedCount: document.getElementById('modalNotWhitelistedCount'),
+            copyAllProblematicBtn: document.getElementById('copyAllProblematicBtn'),
+            showPrivateKeyToggleBtn: document.getElementById('showPrivateKeyToggleBtn'),
+            showAddressToggleBtn: document.getElementById('showAddressToggleBtn'),
+            problematicKeysList: document.getElementById('problematicKeysList'),
+            closeProblematicModalBtn: document.getElementById('closeProblematicModalBtn'),
+            retryProblematicBtn: document.getElementById('retryProblematicBtn'),
+            
+            loadingOverlay: document.getElementById('loadingOverlay'),
+            toast: document.getElementById('toast')
+        };
+
+        // State variables
+        let validatedKeys = [];
+        let problematicKeys = [];
+        let currentNetwork = NETWORKS.celo;
+        let showPrivateKeyInModal = true;
+
+        // Initialize Application
+        function init() {
+            setupEventListeners();
+            updateNetworkConfig();
+            resetLiveLogs();
+            toggleActionButtons(true);
+        }
+
+        // Event Listeners
+        function setupEventListeners() {
+            elements.networkSelect.addEventListener('change', handleNetworkChange);
+            elements.validateBtn.addEventListener('click', validateAndClean);
+            elements.showAddressesBtn.addEventListener('click', showAddresses);
+            elements.runClaimBtn.addEventListener('click', runBatchClaim);
+            elements.notWhitelistedBtn.addEventListener('click', showProblematicKeysModal);
+
+            document.querySelectorAll('.modal .modal-close').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    e.target.closest('.modal').classList.add('hidden');
+                });
+            });
+            elements.closeAddressesModalBtn.addEventListener('click', () => elements.addressesModal.classList.add('hidden'));
+            elements.closeProblematicModalBtn.addEventListener('click', () => elements.problematicKeysModal.classList.add('hidden'));
+
+            [elements.addressesModal, elements.problematicKeysModal].forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.classList.add('hidden');
+                    }
+                });
+            });
+
+            elements.showPrivateKeyToggleBtn.addEventListener('click', () => {
+                showPrivateKeyInModal = true;
+                elements.showPrivateKeyToggleBtn.classList.add('active');
+                elements.showAddressToggleBtn.classList.remove('active');
+                renderProblematicKeysList();
+            });
+            elements.showAddressToggleBtn.addEventListener('click', () => {
+                showPrivateKeyInModal = false;
+                elements.showAddressToggleBtn.classList.add('active');
+                elements.showPrivateKeyToggleBtn.classList.remove('active');
+                renderProblematicKeysList();
+            });
+            elements.copyAllProblematicBtn.addEventListener('click', copyAllProblematicKeys);
+            elements.retryProblematicBtn.addEventListener('click', retryProblematicKeys);
+        }
+
+        function handleNetworkChange() {
+            const network = elements.networkSelect.value;
+            currentNetwork = NETWORKS[network] || NETWORKS.celo;
+            updateNetworkConfig();
+        }
+
+        function updateNetworkConfig() {
+            elements.rpcUrl.value = currentNetwork.rpcUrl;
+            elements.contractAddress.value = currentNetwork.contractAddress;
+            resetLiveLogs();
+        }
+
+        function resetLiveLogs() {
+            elements.logTotal.textContent = '0';
+            elements.logSuccess.textContent = '0';
+            elements.logFailed.textContent = '0';
+            elements.processingStatus.textContent = '';
+            elements.liveLogsSection.classList.add('hidden');
+            elements.notWhitelistedBtn.classList.add('hidden');
+            elements.notWhitelistedCount.textContent = '0';
+            problematicKeys = [];
+        }
+
+        function toggleActionButtons(enable) {
+            elements.validateBtn.disabled = !enable;
+            elements.showAddressesBtn.disabled = !enable;
+            elements.runClaimBtn.disabled = !enable;
+        }
+
+        function validateAndClean() {
+            const rawInput = elements.privateKeys.value.trim();
+            
+            if (!rawInput) {
+                showToast('Private Keys দিন', 'error');
+                return;
+            }
+            
+            showLoading(true);
+            validatedKeys = [];
+            problematicKeys = [];
+            
+            try {
+                const lines = rawInput.split('\n')
+                    .map(line => line.trim())
+                    .filter(line => line.length > 0);
+                
+                const uniqueKeysMap = new Map();
+                
+                lines.forEach((line, index) => {
+                    try {
+                        const cleanKey = line.replace(/\s/g, '');
+                        const finalKey = cleanKey.startsWith('0x') ? cleanKey : '0x' + cleanKey;
+                        
+                        const wallet = new ethers.Wallet(finalKey);
+                        
+                        if (!uniqueKeysMap.has(wallet.address)) {
+                            uniqueKeysMap.set(wallet.address, {
+                                privateKey: finalKey,
+                                address: wallet.address,
+                                originalLine: index + 1
+                            });
+                        }
+                    } catch (err) {
+                        problematicKeys.push({
+                            privateKey: line,
+                            address: 'Invalid Key',
+                            reason: `লাইন ${index + 1}: ${err.message}`
+                        });
+                    }
+                });
+                
+                validatedKeys = Array.from(uniqueKeysMap.values());
+                elements.privateKeys.value = validatedKeys.map(k => k.privateKey).join('\n');
+                
+                showLoading(false);
+                resetLiveLogs();
+
+                if (problematicKeys.length > 0) {
+                    elements.notWhitelistedCount.textContent = problematicKeys.length;
+                    elements.notWhitelistedBtn.classList.remove('hidden');
+                    showToast(`সফলভাবে ${validatedKeys.length}টি কী যাচাই করা হয়েছে। ${problematicKeys.length}টি ত্রুটিযুক্ত কী পাওয়া গেছে।`, 'warning');
+                } else {
+                    elements.notWhitelistedBtn.classList.add('hidden');
+                    showToast(`সফলভাবে ${validatedKeys.length}টি অনন্য কী যাচাই করা হয়েছে!`, 'success');
+                }
+                
+            } catch (err) {
+                showLoading(false);
+                showToast('যাচাইকরণ ব্যর্থ: ' + err.message, 'error');
+            }
+        }
+
+        function showAddresses() {
+            if (validatedKeys.length === 0) {
+                validateAndClean();
+                if (validatedKeys.length === 0 && elements.privateKeys.value.trim() === '') {
+                    showToast('প্রথমে Private Keys দিন', 'error');
+                    return;
+                }
+            }
+            
+            if (validatedKeys.length === 0) {
+                showToast('কোনো বৈধ Private Key পাওয়া যায়নি', 'error');
+                return;
+            }
+            
+            elements.addressesList.innerHTML = validatedKeys.map((key, index) => `
+                <div class="modal-item">
+                    <span class="modal-item-index">${index + 1}</span>
+                    <div class="modal-item-content">
+                        <div class="modal-item-address">${key.address}</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            elements.addressesModal.classList.remove('hidden');
+        }
+
+        async function runBatchClaim() {
+            if (validatedKeys.length === 0) {
+                validateAndClean();
+                if (validatedKeys.length === 0) {
+                    showToast('প্রথমে Private Keys যাচাই করুন', 'error');
+                    return;
+                }
+            }
+            
+            const confirmed = confirm(
+                `আপনি ${validatedKeys.length}টি ওয়ালেট ${currentNetwork.name} এ প্রক্রিয়া করতে চলেছেন।\n\n` +
+                `এতে কিছু Gas Fee প্রয়োজন হবে।\n\n` +
+                `আপনি কি চালিয়ে যেতে চান?`
+            );
+            
+            if (!confirmed) return;
+            
+            toggleActionButtons(false);
+            elements.liveLogsSection.classList.remove('hidden');
+            resetLiveLogs();
+            elements.notWhitelistedBtn.classList.add('hidden');
+
+            let totalProcessed = 0;
+            let successfulClaims = 0;
+            let failedClaims = 0;
+            problematicKeys = [];
+
+            elements.logTotal.textContent = validatedKeys.length;
+            elements.processingStatus.textContent = `প্রসেসিং: 0 / ${validatedKeys.length}`;
+            
+            const rpc = elements.rpcUrl.value;
+            const contractAddr = elements.contractAddress.value;
+            const provider = new ethers.providers.JsonRpcProvider(rpc);
+            const batchSize = parseInt(elements.batchSize.value) || 100;
+
+            showLoading(true, 'ক্লেম প্রসেসিং চলছে...');
+
+            for (let i = 0; i < validatedKeys.length; i += batchSize) {
+                const batch = validatedKeys.slice(i, i + batchSize);
+                const batchPromises = batch.map(async (keyData) => {
+                    totalProcessed++;
+                    elements.processingStatus.textContent = `প্রসেসিং: ${totalProcessed} / ${validatedKeys.length}`;
+
+                    const result = await processSingleClaim(keyData, provider, contractAddr);
+                    
+                    if (result.success) {
+                        successfulClaims++;
+                        elements.logSuccess.textContent = successfulClaims;
+                    } else {
+                        failedClaims++;
+                        elements.logFailed.textContent = failedClaims;
+                        problematicKeys.push({
+                            privateKey: keyData.privateKey,
+                            address: keyData.address,
+                            reason: result.message
+                        });
+                    }
+                    await delay(100);
+                });
+                await Promise.allSettled(batchPromises);
+                await delay(500);
+            }
+            
+            showLoading(false);
+            toggleActionButtons(true);
+            elements.processingStatus.textContent = `প্রসেসিং সম্পন্ন।`;
+
+            if (problematicKeys.length > 0) {
+                elements.notWhitelistedCount.textContent = problematicKeys.length;
+                elements.notWhitelistedBtn.classList.remove('hidden');
+                showToast(`সম্পন্ন: ${successfulClaims}টি সফল, ${failedClaims}টি ব্যর্থ। Whitelist নয় (${problematicKeys.length}) দেখুন।`, 'warning');
+            } else {
+                elements.notWhitelistedBtn.classList.add('hidden');
+                showToast(`সকল ${successfulClaims}টি ক্লেইম সফলভাবে সম্পন্ন হয়েছে!`, 'success');
+            }
+        }
+
+        async function processSingleClaim(keyData, provider, contractAddr) {
+            const result = {
+                success: false,
+                txHash: null,
+                message: ''
+            };
+            
+            try {
+                const wallet = new ethers.Wallet(keyData.privateKey, provider);
+                const contract = new ethers.Contract(contractAddr, UBI_ABI, wallet);
+                
+                try {
+                    const entitlement = await contract.checkEntitlement(wallet.address);
+                    if (entitlement.eq(0)) {
+                        result.message = 'ক্লেম করার যোগ্যতা নেই (No entitlement)';
+                        return result;
+                    }
+                } catch (e) {}
+
+                const tx = await contract.claim({
+                    gasLimit: 500000
+                });
+                
+                result.success = true;
+                result.txHash = tx.hash;
+                result.message = `সফল! TX: ${tx.hash.slice(0, 10)}...`;
+                
+            } catch (err) {
+                let errorMessage = err.message || 'অজানা ত্রুটি';
+                if (err.code === 'INSUFFICIENT_FUNDS') {
+                    errorMessage = 'অপর্যাপ্ত Gas Fee';
+                } else if (err.code === 'TRANSACTION_REPLACED' && err.replacement && err.receipt && err.receipt.status === 1) {
+                    result.success = true;
+                    result.txHash = err.replacement.hash;
+                    result.message = `সফল (TX প্রতিস্থাপন): ${err.replacement.hash.slice(0, 10)}...`;
+                } else if (err.reason) {
+                    errorMessage = err.reason;
+                } else if (errorMessage.includes("insufficient funds for gas")) {
+                    errorMessage = "অপর্যাপ্ত Gas Fee";
+                } else if (errorMessage.includes("Already claimed")) {
+                    errorMessage = "আজকের ক্লেইম ইতিমধ্যেই করা হয়েছে";
+                }
+                result.message = errorMessage;
+            }
+            return result;
+        }
+
+        function showProblematicKeysModal() {
+            if (problematicKeys.length === 0) {
+                showToast('কোনো Whitelist নয় কী পাওয়া যায়নি।', 'info');
+                elements.notWhitelistedBtn.classList.add('hidden');
+                return;
+            }
+            elements.modalNotWhitelistedCount.textContent = problematicKeys.length;
+            renderProblematicKeysList();
+            elements.problematicKeysModal.classList.remove('hidden');
+        }
+
+        function renderProblematicKeysList() {
+            elements.problematicKeysList.innerHTML = problematicKeys.map((item, index) => `
+                <div class="modal-item">
+                    <span class="modal-item-index">${index + 1}</span>
+                    <div class="modal-item-content">
+                        ${showPrivateKeyInModal ? `<div class="modal-item-key">${item.privateKey}</div>` : `<div class="modal-item-address">${item.address}</div>`}
+                        <div class="modal-item-reason">Reason: ${item.reason}</div>
+                    </div>
+                    <button class="modal-item-copy" data-copy-value="${showPrivateKeyInModal ? item.privateKey : item.address}">কপি করুন</button>
+                </div>
+            `).join('');
+
+            elements.problematicKeysList.querySelectorAll('.modal-item-copy').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    copyToClipboard(e.target.dataset.copyValue);
+                    showToast('কপি করা হয়েছে!', 'success');
+                });
+            });
+        }
+
+        function copyAllProblematicKeys() {
+            const textToCopy = problematicKeys.map(item => showPrivateKeyInModal ? item.privateKey : item.address).join('\n');
+            copyToClipboard(textToCopy);
+            showToast('সব কী/অ্যাড্রেস কপি করা হয়েছে!', 'success');
+        }
+
+        function retryProblematicKeys() {
+            if (problematicKeys.length === 0) return;
+            const keysToRetry = problematicKeys.map(item => item.privateKey).join('\n');
+            elements.privateKeys.value = keysToRetry;
+            elements.problematicKeysModal.classList.add('hidden');
+            showToast(`${problematicKeys.length}টি কী ইনপুট বক্সে কপি করা হয়েছে। আবার চেষ্টা করতে Validate & Clean চাপুন।`, 'info');
+            validatedKeys = [];
+            problematicKeys = [];
+            elements.notWhitelistedBtn.classList.add('hidden');
+            resetLiveLogs();
+        }
+
+        function showLoading(show, message = 'প্রসেসিং চলছে...') {
+            elements.loadingOverlay.classList.toggle('hidden', !show);
+            elements.loadingOverlay.querySelector('.loading-text').textContent = message;
+        }
+
+        function showToast(message, type = 'success') {
+            elements.toast.textContent = message;
+            elements.toast.className = `toast ${type}`;
+            elements.toast.classList.remove('hidden');
+            
+            setTimeout(() => {
+                elements.toast.classList.add('hidden');
+            }, 4000);
+        }
+
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+        }
+
+        init();
+    </script>
+</body>
+</html>
